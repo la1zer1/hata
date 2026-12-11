@@ -1,0 +1,52 @@
+name: Flat watcher
+
+on:
+  schedule:
+    - cron: "3,13,23,33,43,53 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: flat-watcher
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.57.0-noble
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_IDS: ${{ secrets.TELEGRAM_CHAT_IDS }}
+      TELEGRAM_USERNAMES: maxounyy,akameq1q
+      MAX_PRICE: "50000"
+      MAX_MKAD_DISTANCE_KM: "10"
+      HEADLESS: "true"
+      RUN_ONCE: "true"
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install dependencies
+        run: pip install --no-cache-dir -r requirements.txt
+
+      - name: Check listings
+        run: python -m app.main
+
+      - name: Save seen listings
+        shell: bash
+        run: |
+          if git diff --quiet -- data/watcher.json; then
+            exit 0
+          fi
+          git config user.name "flat-watcher-bot"
+          git config user.email "flat-watcher-bot@users.noreply.github.com"
+          git add data/watcher.json
+          git commit -m "Update seen listings"
+          git pull --rebase
+          git push
