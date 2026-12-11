@@ -1,0 +1,12 @@
+services:
+  watcher:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - watcher-data:/app/data
+    shm_size: 1gb
+
+volumes:
+  watcher-data:
+
