@@ -14,6 +14,7 @@ concurrency:
 
 jobs:
   check:
+    runs-on: ubuntu-latest
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -33,12 +34,24 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          
+          cache: pip
 
       - name: Install dependencies
         run: |
           pip install --no-cache-dir -r requirements.txt
           python -m playwright install --with-deps chromium
+
+      - name: Test Telegram
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          IFS=',' read -ra CHAT_IDS <<< "$TELEGRAM_CHAT_IDS"
+          for CHAT_ID in "${CHAT_IDS[@]}"; do
+            curl --fail-with-body --silent --show-error \
+              -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${CHAT_ID}" \
+              --data-urlencode "text=✅ Тест: бот работает и GitHub Actions настроен."
+          done
 
       - name: Check listings
         run: python -m app.main
